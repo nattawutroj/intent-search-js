@@ -3,7 +3,7 @@ title: Next.js quick start
 lead: Learn how to describe your records, send them, and draw a page of results on your server.
 ---
 
-You need a Next.js app, version 15 or later with the App Router. You also need a dataset, which is where we keep a copy of your records so that people can search them. [Sign up](https://app.intent-search.dev/register) and create one in the console. It only needs a name.
+You need a Next.js app, version 15 or later with the App Router. You also need an account, which step 2 lets you make on the way.
 
 ## 1. Install
 
@@ -25,9 +25,15 @@ npx intent-search init
 
 You create two more yourself: the page of results in step 5, and the search box in step 6.
 
-## 2. Add your keys
+## 2. Connect a dataset
 
-In the console, open your dataset's API keys page. Copy both keys into `.env.local`:
+A dataset is where we keep a copy of your records, so that people can search them.
+
+```bash
+npx intent-search login
+```
+
+This prints a code and opens the console. Sign in or sign up there, check that the page shows the same code, and choose a dataset or make a new one. The command then writes the dataset's two keys in `.env.local`:
 
 ```bash title=".env.local"
 INTENT_SEARCH_SERVICE_KEY=nsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -36,6 +42,8 @@ NEXT_PUBLIC_INTENT_SEARCH_CLIENT_KEY=nsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 - The **service key** can change your records, so it stays on your server.
 - The **client key** can only search. The browser uses it for suggestions, so anybody can read it.
+
+You can also copy both by hand, from the dataset's API keys page in the console. On the server you deploy to, set the same two names where it keeps its environment variables.
 
 ## 3. Describe your records
 

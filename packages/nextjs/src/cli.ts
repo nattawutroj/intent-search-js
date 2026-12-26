@@ -8,10 +8,13 @@ import { fileURLToPath } from "node:url";
 import { parseArgs, parseEnv } from "node:util";
 import { compare, createClient, IntentSearchError, pull, push, sync, type Client, type PushReport, type Schema, type Source } from "@intent-search/core";
 import { createJiti } from "jiti";
+import { CLIENT_KEY, login, LoginError, SERVICE_KEY } from "./login.js";
 import { AGENTS_MARK, agentsBlock, eventsRoute, starterFiles } from "./starter.js";
 
 const HELP = `intent-search: send your schema and your records
 
+  login             connect this folder to a dataset: opens the console, where you choose one
+                    or make one, and writes its two keys in .env.local
   init              write search/ with a schema, a source, filters and both sides of the search,
                     and the route that takes the events of your pages. Asks before it
                     adds a note for coding agents to AGENTS.md
@@ -22,12 +25,13 @@ const HELP = `intent-search: send your schema and your records
 
   --dir <path>      where the files are (search, or src/search)
   --yes             do not ask before a change
+  --no-open         login: print the link, and do not open the browser
   --dry-run         push: say what would change, and change nothing
   --delete          sync: also remove the records your source no longer has
   --force           sync --delete: even when that is more than half of them;
                     init, pull: write over files that are there
 
-The key is INTENT_SEARCH_SERVICE_KEY, read from .env.local or .env`;
+The key is ${SERVICE_KEY}, read from .env.local or .env`;
 
 class Stop extends Error {}
 
@@ -44,12 +48,14 @@ function loadEnv(): void {
   }
 }
 
+const address = () => process.env.INTENT_SEARCH_URL || process.env.NEXT_PUBLIC_INTENT_SEARCH_URL;
+
 function connect(): Client {
-  const key = process.env.INTENT_SEARCH_SERVICE_KEY;
-  if (!key) throw new Stop("INTENT_SEARCH_SERVICE_KEY is not set. Create a service key in the console and put it in .env.local");
+  const key = process.env[SERVICE_KEY];
+  if (!key) throw new Stop(`${SERVICE_KEY} is not set. Put it in .env.local with: npx intent-search login`);
   return createClient({
     key,
-    url: process.env.INTENT_SEARCH_URL || process.env.NEXT_PUBLIC_INTENT_SEARCH_URL,
+    url: address(),
     // A script can wait where a page cannot.
     timeout: 120_000,
     retries: 6,
@@ -126,6 +132,7 @@ async function main(): Promise<void> {
     options: {
       dir: { type: "string" },
       yes: { type: "boolean", short: "y", default: false },
+      "no-open": { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
       delete: { type: "boolean", default: false },
       force: { type: "boolean", default: false },
@@ -134,10 +141,25 @@ async function main(): Promise<void> {
   });
   const [command] = positionals;
   if (flags.help || command === undefined) return say(HELP);
+  // Read before the files are: what the shell says would hide what login writes.
+  const inShell = [SERVICE_KEY, CLIENT_KEY].filter((name) => process.env[name]);
   loadEnv();
   const dir = folder(flags.dir);
 
   switch (command) {
+    case "login": {
+      if (process.env[SERVICE_KEY] && !(await agreed("This folder has a service key already. Get other keys in its place?", flags.yes))) return say("Nothing changed");
+      await login({
+        cwd,
+        url: address(),
+        // Nobody is in front of a build, and over SSH the browser is on another machine.
+        open: !flags["no-open"] && !process.env.CI && !process.env.SSH_CONNECTION,
+        say,
+      });
+      if (inShell.length > 0) say(`  ! ${inShell.join(" and ")} ${inShell.length === 1 ? "is" : "are"} also set in your shell, which comes before .env.local`);
+      say(`Next: npx intent-search ${existsSync(path.join(cwd, dir, "schema.ts")) ? "push" : "init"}`);
+      return;
+    }
     case "init": {
       const app = existsSync(path.join(cwd, "src")) ? "src/app" : "app";
       const route = path.join(app, "api/intent-search/route.ts");
@@ -156,9 +178,12 @@ async function main(): Promise<void> {
       await tellAgents(flags.yes);
       say();
       say("Next:");
-      say("  1. put INTENT_SEARCH_SERVICE_KEY and NEXT_PUBLIC_INTENT_SEARCH_CLIENT_KEY in .env.local");
-      say(`  2. describe your records in ${dir}/schema.ts and read them in ${dir}/source.ts`);
-      say("  3. npx intent-search push, then npx intent-search sync");
+      const steps = [
+        ...(process.env[SERVICE_KEY] && process.env[CLIENT_KEY] ? [] : ["npx intent-search login, which puts your two keys in .env.local"]),
+        `describe your records in ${dir}/schema.ts and read them in ${dir}/source.ts`,
+        "npx intent-search push, then npx intent-search sync",
+      ];
+      steps.forEach((step, at) => say(`  ${at + 1}. ${step}`));
       return;
     }
     case "push": {
@@ -224,7 +249,7 @@ async function main(): Promise<void> {
       if (lines.length > 0) wrong.push(`the dataset is not what the schema says (npx intent-search push):\n${lines.join("\n")}`);
       if (dataset.documents.stored === 0) wrong.push("the dataset holds no records (npx intent-search sync)");
       if (dataset.documents.pending > 0) wrong.push(`${n(dataset.documents.pending, "change")} saved and not in search yet (npx intent-search sync)`);
-      if (!process.env.NEXT_PUBLIC_INTENT_SEARCH_CLIENT_KEY) wrong.push("NEXT_PUBLIC_INTENT_SEARCH_CLIENT_KEY is not set, and useSuggest needs it");
+      if (!process.env[CLIENT_KEY]) wrong.push(`${CLIENT_KEY} is not set, and useSuggest needs it (npx intent-search login)`);
       else if (origins.origins.length === 0) wrong.push('no website may use the client key yet; add "origins" to the schema, such as ["http://localhost:*", "https://shop.example.com"]');
       say(`  ${n(dataset.documents.stored, "record")}, ${n(dataset.fields.length, "field")}, search by meaning ${vectors.enabled ? (vectors.ready ? "on" : "being prepared") : "off"}`);
       if (wrong.length === 0) return say("Everything matches");
@@ -238,7 +263,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  if (error instanceof Stop) console.error(error.message);
+  if (error instanceof Stop || error instanceof LoginError) console.error(error.message);
   else if (error instanceof IntentSearchError) console.error(`${error.message}${error.requestId ? `\n  ${error.code}, request ${error.requestId}` : ""}`);
   else if (error instanceof Error && error.name === "TooManyMissing") console.error(`${error.message.replace('sync with "force"', "run it again with --force")}`);
   else console.error(error);

@@ -4,10 +4,11 @@ Search by meaning, not just keywords, in your Next.js app. The search runs on yo
 
 ```bash
 npm install @intent-search/nextjs
+npx intent-search login  # choose a dataset or make one; its keys go in .env.local
 npx intent-search init
 ```
 
-`init` writes a schema, a source for your records, and both sides of the search. Put your keys in `.env.local`, then:
+`init` writes a schema, a source for your records, and both sides of the search. Describe your records there, then:
 
 ```bash
 npx intent-search push   # the dataset becomes what your schema says

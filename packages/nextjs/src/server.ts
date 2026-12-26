@@ -313,7 +313,7 @@ async function ofRequest<T>(read: () => Promise<T>): Promise<T | null> {
 
 function needed(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set. Create a service key in the console and put it in .env.local`);
+  if (!value) throw new Error(`${name} is not set. Put it in .env.local with: npx intent-search login`);
   return value;
 }
 

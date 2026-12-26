@@ -9,6 +9,7 @@ Run them with `npx intent-search`, `pnpm exec intent-search` or `bunx intent-sea
 
 | Command | What it does |
 |---|---|
+| `login` | Connects the folder to a dataset. Opens the console, where you choose a dataset or make one, and writes its two keys in `.env.local` |
 | `init` | Writes the files to start from. Leaves files that are there already |
 | `push` | Makes the dataset what `search/schema.ts` says. Shows what changes, and asks |
 | `sync` | Sends every record `search/source.ts` reads |
@@ -18,15 +19,25 @@ Run them with `npx intent-search`, `pnpm exec intent-search` or `bunx intent-sea
 | Flag | On | What it does |
 |---|---|---|
 | `--dir <path>` | all | Where the files are, when not `search` or `src/search` |
-| `--yes` | `push`, `init` | Does not ask |
+| `--yes` | `push`, `init`, `login` | Does not ask. `login` then replaces keys that are there |
+| `--no-open` | `login` | Prints the link and does not open the browser |
 | `--dry-run` | `push` | Says what would change, and changes nothing |
 | `--delete` | `sync` | Also removes records your source no longer has |
 | `--force` | `sync --delete` | Even when that is more than half of them |
 | `--force` | `init`, `pull` | Writes over files that are there |
 
+### How `login` works
+
+It shows a code and waits, for 10 minutes at most. In the console you check that the code is the same, and choose the dataset. The command gets the two keys of that dataset and nothing else: it cannot reach your account or your other datasets.
+
+- Continue only when you ran the command yourself. Whoever's terminal shows the code gets the keys.
+- On a machine with no browser, open `https://app.intent-search.dev/connect` on another one and type the code.
+- To connect the folder to another dataset, run it again.
+- To take the access back, revoke the keys on the dataset's API keys page.
+
 ## Environment variables
 
-An app sets the two keys, and nothing else. Both are on the dataset's API keys page in the console.
+An app sets the two keys, and nothing else. `npx intent-search login` writes both in `.env.local`, and they are on the dataset's API keys page in the console.
 
 | Name | What it is |
 |---|---|

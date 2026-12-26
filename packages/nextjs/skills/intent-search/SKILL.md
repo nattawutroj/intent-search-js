@@ -26,7 +26,7 @@ The manual for the installed version is in `node_modules/@intent-search/nextjs/d
 5. The page, then the search box, then filters. Then `HitLink` and the events route.
 6. `npx intent-search check`, a build, and open the page with `?q=` and a word from a record.
 
-If the keys are not in `.env.local`, write everything else, and ask the person to create a dataset at https://app.intent-search.dev and paste both keys there. Do not ask for the keys in the chat.
+If the keys are not in `.env.local`, run `npx intent-search login` in the background and read what it prints. It opens the console in the person's browser and waits, for 10 minutes at most. Give the person the link and the code, and ask them to choose a dataset there. The command writes both keys itself. Write the rest of the code meanwhile. Do not ask for the keys in the chat, and do not print `.env.local`.
 
 ## Rules
 
