@@ -1,0 +1,71 @@
+{
+  "name": "@intent-search/nextjs",
+  "version": "0.0.0",
+  "description": "intent-search for Next.js: search on the server, controls in the browser, and a CLI for the data.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./link": {
+      "types": "./dist/link.d.ts",
+      "default": "./dist/link.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "server": [
+        "./dist/server.d.ts"
+      ],
+      "client": [
+        "./dist/client.d.ts"
+      ],
+      "link": [
+        "./dist/link.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "docs",
+    "skills"
+  ],
+  "dependencies": {
+    "@intent-search/core": "workspace:*",
+    "@intent-search/react": "workspace:*",
+    "server-only": "^0.0.1",
+    "jiti": "^2.7.0"
+  },
+  "peerDependencies": {
+    "next": ">=15",
+    "react": ">=18"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json && chmod +x dist/cli.js && node ../../scripts/docs.ts copy nextjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nattawutroj/intent-search-js.git",
+    "directory": "packages/nextjs"
+  },
+  "bin": {
+    "intent-search": "./dist/cli.js"
+  }
+}

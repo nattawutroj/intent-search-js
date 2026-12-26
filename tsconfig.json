@@ -1,0 +1,45 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "declaration": false,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "bun",
+      "node"
+    ],
+    "paths": {
+      "@intent-search/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@intent-search/core/internal": [
+        "./packages/core/src/internal.ts"
+      ],
+      "@intent-search/react": [
+        "./packages/react/src/index.ts"
+      ],
+      "@intent-search/react/internal": [
+        "./packages/react/src/internal.ts"
+      ],
+      "@intent-search/nextjs": [
+        "./packages/nextjs/src/index.ts"
+      ],
+      "@intent-search/nextjs/server": [
+        "./packages/nextjs/src/server.ts"
+      ],
+      "@intent-search/nextjs/client": [
+        "./packages/nextjs/src/client.ts"
+      ],
+      "@intent-search/nextjs/link": [
+        "./packages/nextjs/src/link.tsx"
+      ]
+    }
+  },
+  "include": [
+    "packages/*/src",
+    "packages/*/test",
+    "e2e"
+  ]
+}
