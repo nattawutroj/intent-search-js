@@ -6,7 +6,8 @@
 #   scripts/release.sh --dry-run   everything but the publishing
 #
 # One that is already there is passed over, so a run that stopped half way can
-# be started again.
+# be started again. npm checks a package before it shows it: a new one took up
+# to four minutes, and is a 0.0.0-stage with nothing in it until then.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
