@@ -19,6 +19,7 @@ bun run typecheck   # the packages, and test/types.ts: what has to be an error
 bun run test
 bun run e2e         # the examples in a real Chrome; build them first
 scripts/fresh.sh <folder> <env file> npm pnpm bun   # packed, installed and built in a new app
+scripts/release.sh --dry-run   # what would be published; without the flag, it is
 ```
 
 The tests of the data side need a dataset made for them: `INTENT_SEARCH_TEST_KEY=… bun test packages/core/test/live.test.ts` replaces everything in it.
