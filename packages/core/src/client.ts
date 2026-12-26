@@ -7,10 +7,24 @@ export type Route = keyof V1.Routes;
 export type Ask<R extends Route> = V1.Routes[R]["ask"];
 export type Reply<R extends Route> = V1.Routes[R]["reply"];
 
+/**
+ * What of `T` JSON carries: `T` itself, with `never` where a function, a
+ * `bigint` or anything else it has no word for would be lost, and a date as the
+ * text it has to be written as.
+ *
+ * `V1.Document` alone refuses a record typed by an `interface`, because
+ * TypeScript gives an interface no index signature, and refuses a `readonly`
+ * list, because the reference's lists are not.
+ */
+type AsJson<T> = T extends V1.Json | undefined ? T : T extends (...args: never[]) => unknown ? never : T extends Date ? string : T extends object ? { [K in keyof T]: AsJson<T[K]> } : never;
+
+/** A request that sends records, each typed as you have it. */
+type WithRecords<R extends Route, T> = R extends "POST /v1/documents" | "POST /v1/reindex/:id/documents" ? Omit<Ask<R>, "documents"> & { readonly documents: readonly (T & AsJson<T>)[] } : never;
+
 export interface ClientOptions {
   /** A service key, which stays on a server, or a client key, which a web page may hold. */
   key: string;
-  /** Where the API is. */
+  /** Where the API is. The public one when absent or empty, as a variable with nothing after its `=` is. */
   url?: string | undefined;
   /** Milliseconds before one try is given up. 10 seconds unless you say otherwise. */
   timeout?: number | undefined;
@@ -34,7 +48,7 @@ export interface CallOptions {
 export interface Client {
   readonly url: string;
   /** Call a route by its method and path, as the reference writes it: `call("POST /v1/search", { query })`. */
-  call<R extends Route>(route: R, ask?: Ask<R>, options?: CallOptions): Promise<Reply<R>>;
+  call<R extends Route, T extends object = V1.Document>(route: R, ask?: Ask<R> | WithRecords<R, T>, options?: CallOptions): Promise<Reply<R>>;
 }
 
 /** What went wrong, said once: `code` to branch on, `message` to read. */
@@ -73,7 +87,7 @@ const AGAIN = new Set([0, 408, 429, 500, 502, 503, 504]);
  * request that got no answer is sent again without asking which one it was.
  */
 export function createClient(options: ClientOptions): Client {
-  const url = (options.url ?? API_URL).replace(/\/+$/, "");
+  const url = (options.url || API_URL).replace(/\/+$/, "");
   const { timeout = 10_000, retries = 2, longestWait = 5_000 } = options;
   if (!options.key) throw new Error("no key: create one in the console and put it in the environment");
 

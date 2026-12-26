@@ -49,7 +49,7 @@ function connect(): Client {
   if (!key) throw new Stop("INTENT_SEARCH_SERVICE_KEY is not set. Create a service key in the console and put it in .env.local");
   return createClient({
     key,
-    url: process.env.INTENT_SEARCH_URL ?? process.env.NEXT_PUBLIC_INTENT_SEARCH_URL,
+    url: process.env.INTENT_SEARCH_URL || process.env.NEXT_PUBLIC_INTENT_SEARCH_URL,
     // A script can wait where a page cannot.
     timeout: 120_000,
     retries: 6,

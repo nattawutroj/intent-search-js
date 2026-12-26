@@ -2,7 +2,7 @@
  * What has to compile and, under each `@ts-expect-error`, what has not to.
  * Checked by `bun run typecheck`; nothing here runs.
  */
-import { conditionsFor, createRecords, defineFilters, defineSchema, defineSource, type Client, type DocumentOf, type RecordOf } from "@intent-search/core";
+import { conditionsFor, createRecords, defineFilters, defineSchema, defineSource, type Client, type DocumentOf, type RecordOf, type V1 } from "@intent-search/core";
 import { createServerSearch } from "@intent-search/nextjs/server";
 import { createSearchControls } from "@intent-search/nextjs/client";
 import { products, shop } from "./shop.js";
@@ -137,3 +137,34 @@ export function Controls() {
 
 declare const client: () => Client;
 createRecords(small, client).get("1").then((record) => record?.title);
+
+// -- records sent by the route itself, typed as an app has them
+interface Shoe {
+  readonly sku: string;
+  title: string;
+  sizes: readonly number[];
+  maker?: { name: string; country: string | null };
+}
+declare const shoes: readonly Shoe[];
+export async function byRoute() {
+  const { changed } = await client().call("POST /v1/documents", { documents: shoes });
+  is<Equal<typeof changed, number>>();
+  await client().call("POST /v1/reindex/:id/documents", { documents: shoes }, { path: { id: "r" } });
+  await client().call("POST /v1/documents", { documents: [{ id: 1, tags: ["a"] }, { id: 2, price: 3 }] });
+  await client().call("POST /v1/documents", { documents: [] });
+  // As one function that calls any route has it.
+  const any = <R extends keyof V1.Routes>(route: R, ask: V1.Routes[R]["ask"]) => client().call(route, ask);
+  await any("POST /v1/search", { query: "x" });
+  // @ts-expect-error JSON has no word for a function
+  await client().call("POST /v1/documents", { documents: [{ id: 1, price: () => 3 }] });
+  // @ts-expect-error a date is sent as text
+  await client().call("POST /v1/documents", { documents: [{ id: 1, made: new Date() }] });
+  // @ts-expect-error nor for a `bigint`
+  await client().call("POST /v1/documents", { documents: [{ id: 1, stock: 3n }] });
+  // @ts-expect-error no records
+  await client().call("POST /v1/documents", {});
+  // @ts-expect-error not a key of a search
+  await client().call("POST /v1/search", { qurey: "x" });
+  // @ts-expect-error a search sends no records
+  await client().call("POST /v1/search", { documents: shoes });
+}

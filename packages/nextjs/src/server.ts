@@ -163,7 +163,8 @@ export function createServerSearch<S extends Fields, Id extends string, Row, F e
       longestWait: 1_000,
       ...options.api,
       key: options.api?.key ?? needed("INTENT_SEARCH_SERVICE_KEY"),
-      url: options.api?.url ?? process.env.INTENT_SEARCH_URL ?? process.env.NEXT_PUBLIC_INTENT_SEARCH_URL,
+      // Not `??`: a line in .env.local with nothing after its `=` is an empty text, and no address.
+      url: options.api?.url || process.env.INTENT_SEARCH_URL || process.env.NEXT_PUBLIC_INTENT_SEARCH_URL,
     }));
 
   const guest = guestRule(options.guest);

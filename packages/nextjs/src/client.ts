@@ -63,7 +63,7 @@ export function createSearchControls<S extends Fields, Id extends string, Row, F
     // Written out in full: Next.js replaces these where it finds them, name by name.
     const key = options.api?.key ?? process.env.NEXT_PUBLIC_INTENT_SEARCH_CLIENT_KEY;
     if (!key) throw new Error("NEXT_PUBLIC_INTENT_SEARCH_CLIENT_KEY is not set. Create a client key in the console and put it in .env.local");
-    return (made = createClient({ retries: 1, longestWait: 1_000, ...options.api, key, url: options.api?.url ?? process.env.NEXT_PUBLIC_INTENT_SEARCH_URL }));
+    return (made = createClient({ retries: 1, longestWait: 1_000, ...options.api, key, url: options.api?.url || process.env.NEXT_PUBLIC_INTENT_SEARCH_URL }));
   };
 
   return { ...createControls(set, names, router), useSuggest: createSuggest<DocumentOf<Schema<S, Id, Row>>>(plain, client) };
