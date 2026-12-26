@@ -1,8 +1,18 @@
 {
   "name": "@intent-search/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Schema, filters and a typed client for intent-search.",
   "license": "MIT",
+  "homepage": "https://intent-search.dev/docs/start",
+  "bugs": "https://github.com/nattawutroj/intent-search-js/issues",
+  "keywords": [
+    "search",
+    "semantic-search",
+    "hybrid-search",
+    "site-search",
+    "intent-search",
+    "typescript"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
