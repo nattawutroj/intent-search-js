@@ -2,6 +2,7 @@
 /** `npx intent-search`: the schema and the records, from a terminal. */
 import { existsSync, readFileSync } from "node:fs";
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
@@ -102,6 +103,16 @@ async function agreed(question: string, yes: boolean): Promise<boolean> {
   return /^y(es)?$/i.test(answer.trim());
 }
 
+/** Whether the app has the package the starter files import. The command also comes without it, as `intent-search`. */
+function hasPackage(): boolean {
+  try {
+    createRequire(path.join(cwd, "index.js")).resolve("@intent-search/nextjs/package.json");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A file of the app's own, so it is asked about, and left alone where nobody can answer. */
 async function tellAgents(yes: boolean): Promise<void> {
   const name = ["AGENTS.md", "CLAUDE.md"].find((one) => existsSync(path.join(cwd, one))) ?? "AGENTS.md";
@@ -179,6 +190,7 @@ async function main(): Promise<void> {
       say();
       say("Next:");
       const steps = [
+        ...(hasPackage() ? [] : ["npm install @intent-search/nextjs, which these files import"]),
         ...(process.env[SERVICE_KEY] && process.env[CLIENT_KEY] ? [] : ["npx intent-search login, which puts your two keys in .env.local"]),
         `describe your records in ${dir}/schema.ts and read them in ${dir}/source.ts`,
         "npx intent-search push, then npx intent-search sync",

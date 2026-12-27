@@ -1,6 +1,6 @@
 {
   "name": "@intent-search/nextjs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "intent-search for Next.js: search on the server, controls in the browser, and a CLI for the data.",
   "license": "MIT",
   "homepage": "https://intent-search.dev/docs/start",

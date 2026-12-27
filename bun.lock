@@ -46,13 +46,24 @@
         "typescript": "^5.9.0",
       },
     },
+    "packages/cli": {
+      "name": "intent-search",
+      "version": "0.2.0",
+      "bin": {
+        "intent-search": "./dist/cli.js",
+      },
+      "dependencies": {
+        "@intent-search/core": "workspace:*",
+        "jiti": "^2.7.0",
+      },
+    },
     "packages/core": {
       "name": "@intent-search/core",
-      "version": "0.1.0",
+      "version": "0.2.0",
     },
     "packages/nextjs": {
       "name": "@intent-search/nextjs",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "intent-search": "./dist/cli.js",
       },
@@ -69,7 +80,7 @@
     },
     "packages/react": {
       "name": "@intent-search/react",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@intent-search/core": "workspace:*",
       },
@@ -392,6 +403,8 @@
     "fsevents": ["fsevents@2.3.3", "", { "os": "darwin" }, "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw=="],
 
     "gensync": ["gensync@1.0.0-beta.2", "", {}, "sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg=="],
+
+    "intent-search": ["intent-search@workspace:packages/cli"],
 
     "jiti": ["jiti@2.7.0", "", { "bin": { "jiti": "lib/jiti-cli.mjs" } }, "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ=="],
 

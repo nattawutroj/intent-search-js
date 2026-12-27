@@ -7,6 +7,7 @@ Search by meaning, not just keywords, in your own app: a schema, your records, a
 | `@intent-search/nextjs` | Next.js: search on the server, controls in the browser, and the `intent-search` command |
 | `@intent-search/react` | React without a server: a provider and hooks |
 | `@intent-search/core` | The schema, the filters and a typed client, for anything else |
+| `intent-search` | The command by itself, for a folder that has none of them yet |
 
 The manual is in [`docs/`](./docs/nextjs.md), and the service is at [intent-search.dev](https://intent-search.dev). `examples/shop` is a shop that uses all of it.
 
