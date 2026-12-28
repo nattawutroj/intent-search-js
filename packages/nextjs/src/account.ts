@@ -23,6 +23,23 @@ export interface Datasets {
   limit: number | null;
 }
 
+/** One thing the plan counts, and how near its end it is. */
+export interface Counted {
+  name: string;
+  used: number;
+  /** `null` for any number. */
+  limit: number | null;
+  state: "ok" | "near" | "over";
+}
+
+export interface Usage {
+  plan: string;
+  /** The day the month's numbers start again. */
+  resets_on: string;
+  holds: Counted[];
+  month: Counted[];
+}
+
 export interface Keys {
   dataset: { id: string; name: string };
   service_key: string;
@@ -86,6 +103,7 @@ export async function request<T>(method: string, url: string, { token, body }: {
 
 export interface Account {
   datasets(): Promise<Datasets>;
+  usage(): Promise<Usage>;
   create(name: string): Promise<Dataset>;
   keys(id: string): Promise<Keys>;
   /** For good. The name goes with it, and the API refuses another. */
@@ -112,6 +130,7 @@ export function accountAt(api: string): Account | null {
   const of = (id: string) => `/datasets/${encodeURIComponent(id)}`;
   return {
     datasets: () => ask("GET", "/datasets"),
+    usage: () => ask("GET", "/usage"),
     create: (name) => ask("POST", "/datasets", { name }),
     keys: (id) => ask("POST", `${of(id)}/keys`, {}),
     remove: async ({ id, name }) => void (await ask("DELETE", of(id), { name })),

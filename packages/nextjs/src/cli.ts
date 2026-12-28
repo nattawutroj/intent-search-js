@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs, parseEnv } from "node:util";
 import { API_URL, compare, createClient, IntentSearchError, pull, push, sync, type Client, type PushReport, type Schema, type Source } from "@intent-search/core";
 import { createJiti } from "jiti";
-import { accountAt, LoginError, type Account, type Dataset, type Datasets } from "./account.js";
+import { accountAt, LoginError, type Account, type Counted, type Dataset, type Datasets } from "./account.js";
 import { CLIENT_KEY, SERVICE_KEY, writeKeys } from "./env.js";
 import { login } from "./login.js";
 import { AGENTS_MARK, agentsBlock, eventsRoute, starterFiles } from "./starter.js";
@@ -23,6 +23,7 @@ const HELP = `intent-search: send your schema and your records
   datasets create <name>
   datasets delete <name>
                     for good, with its records and its keys. Asks you to type its name
+  usage             your plan, and how much of it is used
   logout            log this machine out
 
   init              write search/ with a schema, a source, filters and both sides of the search,
@@ -139,6 +140,25 @@ function table(datasets: readonly Dataset[], numbered = false): string[] {
   const wide = Math.max(...datasets.map(({ name }) => name.length));
   const far = Math.max(...counts.map((count) => count.length));
   return datasets.map(({ id, name }, at) => `  ${numbered ? `${at + 1}. `.padStart(4) : ""}${name.padEnd(wide)}  ${counts[at]!.padStart(far)}  ${id}`);
+}
+
+const COUNTED: { [name: string]: string } = {
+  records: "records held",
+  vector_searches: "searches by meaning",
+  documents_written: "records written",
+};
+
+/** One line for each thing the plan counts. A name this version has not met is written as it came. */
+function counted(rows: readonly Counted[]): string[] {
+  const lines = rows.map(({ name, used, limit, state }) => [
+    COUNTED[name] ?? name.replaceAll("_", " "),
+    used.toLocaleString("en-US"),
+    limit === null ? "no limit" : `of ${limit.toLocaleString("en-US")}`,
+    // A plan without it is not one that has run out of it.
+    limit === 0 ? "not in this plan" : state === "over" ? "used up" : state === "near" ? "nearly used up" : "",
+  ]);
+  const wide = [0, 1, 2].map((at) => Math.max(...lines.map((line) => line[at]!.length)));
+  return lines.map(([name, used, of, said]) => `  ${name!.padEnd(wide[0]!)}  ${used!.padStart(wide[1]!)} ${of!.padEnd(wide[2]!)}  ${said}`.trimEnd());
 }
 
 /** The one somebody named, by its id or by its name as it is written. */
@@ -307,6 +327,14 @@ async function main(): Promise<void> {
     case "logout": {
       await theAccount().logOut();
       return say("Logged out. Keys in your apps' .env.local go on working");
+    }
+    case "usage": {
+      const { plan, resets_on, holds, month } = await theAccount().usage();
+      say(`${plan} plan`);
+      for (const line of counted(holds)) say(line);
+      say(`This month, until ${resets_on}`);
+      for (const line of counted(month)) say(line);
+      return;
     }
     case "datasets": {
       const account = theAccount();

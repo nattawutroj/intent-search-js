@@ -46,6 +46,19 @@ const api = Bun.serve({
       loggedIn = false;
       return Response.json({ logged_out: true });
     }
+    if (pathname === "/cli/usage") {
+      return Response.json({
+        plan: "Starter",
+        resets_on: "2027-01-28",
+        holds: [{ name: "records", used: 1240, limit: 100_000, state: "ok" }],
+        month: [
+          { name: "searches", used: 90_000, limit: 100_000, state: "near" },
+          { name: "reranks", used: 0, limit: 0, state: "over" },
+          { name: "documents_written", used: 400_001, limit: 400_000, state: "over" },
+          { name: "something_new", used: 5, limit: null, state: "ok" },
+        ],
+      });
+    }
     if (pathname === "/cli/datasets" && method === "GET") return Response.json({ account: { email: "ops@example.test" }, datasets, more: false, limit });
     if (pathname === "/cli/datasets") {
       const made = { id: `made-${datasets.length + 1}`, name: body.name as string, records: 0 };
@@ -306,6 +319,25 @@ describe("link", () => {
     expect(closed.out).not.toContain("git does not ignore");
     expect(closed.out).not.toContain("your shell");
   });
+});
+
+test("usage says the plan and how much of it is gone", async () => {
+  const no = await run(["usage"]);
+  expect(no.code).toBe(1);
+  expect(no.err).toContain("npx intent-search login");
+  await run(["login"]);
+  expect((await run(["usage"])).out).toBe(
+    [
+      "Starter plan",
+      "  records held  1,240 of 100,000",
+      "This month, until 2027-01-28",
+      "  searches          90,000 of 100,000  nearly used up",
+      "  reranks                0 of 0        not in this plan",
+      "  records written  400,001 of 400,000  used up",
+      "  something new          5 no limit",
+      "",
+    ].join("\n"),
+  );
 });
 
 describe("datasets", () => {
