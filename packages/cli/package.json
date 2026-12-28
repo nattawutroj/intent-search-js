@@ -1,6 +1,6 @@
 {
   "name": "intent-search",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "The intent-search command by itself: connect a folder to a dataset, and send it a schema and records.",
   "license": "MIT",
   "homepage": "https://intent-search.dev/docs/start",

@@ -369,18 +369,20 @@ export async function SimilarProducts({ id }: { id: string }) {
 }
 ```
 
-They are alike in meaning if `meaning` is on in your schema, and in words if it is not.
+Put it on your product page inside `<Suspense>`, so that the page does not wait for it. They are alike in meaning if `meaning` is on in your schema, and in words if it is not.
 
 ## A shelf on your home page
 
-A shelf is a search with nothing typed: new arrivals, one brand, what is on sale. `personal: false` gives everybody the same results, so Next.js can build the page once. `revalidate` builds it again every 5 minutes.
+A shelf is a search with nothing typed: new arrivals, one brand, what is on sale. `personal: false` gives everybody the same results, so Next.js can build the page once and keep it. `cacheLife("minutes")` builds it again after a minute.
 
 ```tsx title="app/new/page.tsx"
+import { cacheLife } from "next/cache";
 import { search } from "../../search/server";
 
-export const revalidate = 300;
-
 export default async function NewArrivals() {
+  "use cache";
+  cacheLife("minutes");
+
   const { hits } = await search({}, {
     sort: "-created",
     size: 12,
@@ -389,4 +391,10 @@ export default async function NewArrivals() {
 
   return hits.map((hit) => <p key={hit.id}>{hit.document.name}</p>);
 }
+```
+
+If your `next.config.ts` has no `cacheComponents: true`, leave out the import and the two lines at the top of the function, and write this above it instead:
+
+```ts title="app/new/page.tsx"
+export const revalidate = 60;
 ```

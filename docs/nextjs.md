@@ -159,6 +159,7 @@ export const { search, similar, records, events } = createServerSearch(
 Now create the page:
 
 ```tsx title="app/search/page.tsx"
+import { Suspense } from "react";
 import Link from "next/link";
 import { search } from "../../search/server";
 
@@ -166,12 +167,22 @@ interface Props {
   searchParams: Promise<{ [name: string]: string | string[] | undefined }>;
 }
 
-export default async function SearchPage({ searchParams }: Props) {
+export default function SearchPage({ searchParams }: Props) {
+  return (
+    <main>
+      <Suspense fallback={<p>Searching…</p>}>
+        <Results searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Results({ searchParams }: Props) {
   const results = await search(searchParams);
   const { state, query, hits, total, filters, clearHref } = results;
 
   return (
-    <main>
+    <>
       <aside>
         {filters.brand.options.map((o) => (
           <Link
@@ -206,12 +217,22 @@ export default async function SearchPage({ searchParams }: Props) {
           <p>${hit.document.price}</p>
         </article>
       ))}
-    </main>
+    </>
   );
 }
 ```
 
-Open `/search?q=jacket`. You should see the jacket. The query, the filters, the order and the page are all in the URL, so links, the back button and a reload work, and so does a browser with JavaScript turned off.
+Open `/search?q=jacket`. You should see the jacket. The query, the filters, the order and the page are all in the URL, so links, the back button and a reload work.
+
+`search()` is in a component of its own, inside `<Suspense>`, because a new Next.js app does not build without it. People see the `fallback` until the first results are there. While they type or filter, the results on the page stay until the next ones arrive.
+
+### If the page must work without JavaScript
+
+Skip this if it does not have to. With `<Suspense>`, the browser needs JavaScript to show the results. To send them in the page itself, call `search()` in `SearchPage` and leave `<Suspense>` out. Then look in `next.config.ts`. If it has `cacheComponents: true`, as a new app does, add this line to the page. If it does not, leave the line out, because the build stops at it:
+
+```ts title="app/search/page.tsx"
+export const instant = false;
+```
 
 ## 6. Add a search box
 
@@ -268,10 +289,10 @@ export function SearchBox() {
 Then open `app/search/page.tsx` again. Import the box, and put it first inside `<main>`. Next.js needs `<Suspense>` around a component that reads the URL in the browser.
 
 <!-- check
+import { Suspense } from "react";
 export default function Part() { return (<>$$</>); }
 -->
 ```tsx title="app/search/page.tsx"
-import { Suspense } from "react";
 import { SearchBox } from "./search-box";
 
 // First inside <main>:

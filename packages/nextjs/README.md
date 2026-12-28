@@ -1,6 +1,6 @@
 # @intent-search/nextjs
 
-Search by meaning, not just keywords, in your Next.js app. The search runs on your server, every type comes from your own schema, and filters are links that work without JavaScript.
+Search by meaning, not just keywords, in your Next.js app. The search runs on your server, every type comes from your own schema, and filters are links, so the back button and a shared address work.
 
 ```bash
 npm install @intent-search/nextjs

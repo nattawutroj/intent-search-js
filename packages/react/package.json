@@ -1,6 +1,6 @@
 {
   "name": "@intent-search/react",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "React hooks for intent-search.",
   "license": "MIT",
   "homepage": "https://intent-search.dev/docs/start",

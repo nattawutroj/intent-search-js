@@ -39,6 +39,7 @@ If the keys are not in `.env.local`, run `npx intent-search datasets`.
 - Ask before changing a dataset that has records: before `push` when `--dry-run` shows a change, and always before `sync --delete` or `--force`.
 - Never run `datasets delete` unless the person asked for that dataset to be deleted, by its name. Nothing brings it back. Say how many records it holds, and wait for their yes before you add `--confirm`.
 - Every column a source returns can be read by visitors. Leave out costs, notes, emails and anything else that is not on the page already.
+- Call `search()` in a component inside `<Suspense>`, as step 5 of `nextjs.md` does. A new Next.js app has `cacheComponents: true` and does not build otherwise.
 - Draw all five states: `ok`, `closest`, `filtered_out`, `empty`, `unavailable`. Do not wrap `search()` in `try` to hide an error, and do not fall back to made-up results.
 - Filters are links from the server. Use `useFilter` only for what cannot be a link, such as a slider.
 - `customId` comes from the app's session. Never from the page, and never an email address.
@@ -51,6 +52,7 @@ If the keys are not in `.env.local`, run `npx intent-search datasets`.
 | `invalid_key` | The key in `.env.local` is wrong, or was replaced |
 | `origin_not_allowed`, or no suggestions | The page's address is not in `origins`. Add it to the schema, then `push` |
 | `invalid_request` that names a field, or a filter with no counts | The dataset is not what the schema says. Run `push` |
+| `next build` stops with "uncached or runtime data" | `search()`, or `await params`, is outside `<Suspense>`. Move it into a component of its own |
 | No results at all | `npx intent-search check` says whether records were sent |
 | Search by meaning finds nothing yet | It is prepared after the first `sync`. `check` says when it is on |
 

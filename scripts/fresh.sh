@@ -43,11 +43,14 @@ import { Suspense } from "react";
 import { HitLink } from "@intent-search/nextjs/link";
 import { search } from "../search/server";
 import { Box } from "./box";
-export default async function Page({ searchParams }: { searchParams: Promise<{ [name: string]: string | string[] | undefined }> }) {
+type Props = { searchParams: Promise<{ [name: string]: string | string[] | undefined }> };
+export default function Page(props: Props) {
+  return <><Suspense><Box /></Suspense><Suspense><Results {...props} /></Suspense></>;
+}
+async function Results({ searchParams }: Props) {
   const { hits, total, filters } = await search(searchParams);
   return (
     <>
-      <Suspense><Box /></Suspense>
       <p>{total} products</p>
       {filters.brand.options.map((o) => <a key={o.value} href={o.href}>{o.value} ({o.count})</a>)}
       {hits.map((hit) => <h2 key={hit.id}><HitLink hit={hit} href={"/" + hit.id}>{hit.document.name}</HitLink>, {hit.document.price}</h2>)}
@@ -55,6 +58,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ [
   );
 }
 TSX
+  # The manual's own pages, as somebody copies them. On 2026-12-28 its results page
+  # did not build in what create-next-app makes, and the app here had not the setting.
+  node - "$here/docs" "$app" <<'JS'
+const { mkdirSync, readFileSync, writeFileSync } = require("node:fs");
+const { dirname, join } = require("node:path");
+const [docs, app] = process.argv.slice(2);
+const take = (file, title, change = (code) => code) => {
+  const found = readFileSync(join(docs, file), "utf8").split(`title="${title}"\n`)[1]?.split("\n```")[0];
+  if (!found) throw new Error(`${file} has no ${title}`);
+  mkdirSync(dirname(join(app, title)), { recursive: true });
+  writeFileSync(join(app, title), change(found) + "\n");
+};
+take("nextjs.md", "app/search/search-box.tsx");
+take("nextjs.md", "app/search/page.tsx", (code) =>
+  'import { SearchBox } from "./search-box";\n' + code.replace("<main>", "<main><Suspense><SearchBox /></Suspense>"));
+// The starter's schema has no sizes and no date.
+take("filters.md", "app/brand/[name]/page.tsx", (code) => code.replace('size: f.anyOf("sizes")', 'size: f.anyOf("brand")'));
+JS
   cat >"$app/app/box.tsx" <<'TSX'
 "use client";
 import { useSearchBox, useSuggest } from "../search/client";
@@ -75,7 +96,12 @@ TSX
   $run intent-search push --yes
   $run intent-search sync
   $run intent-search check || true
-  $run next build | grep -iE 'error|compiled|failed|ƒ  */' || true
+  # Without the setting, then with it, as create-next-app writes it. The second one is started.
+  for on in false true; do
+    echo "export default { cacheComponents: $on };" >"$app/next.config.mjs"
+    $run next build >"$app/build.log" 2>&1 || { cat "$app/build.log"; exit 1; }
+    echo "built, cacheComponents: $on"
+  done
   $run tsc --noEmit
   $run next start -p 3192 >"$app/start.log" 2>&1 &
   server=$!

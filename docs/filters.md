@@ -52,7 +52,7 @@ Only fields with `filter` in the schema can be used, and TypeScript refuses the 
 
 ## Draw them
 
-Each filter comes back with its counts, and with links that change it. Everything that is a link is drawn on your server and works without JavaScript.
+Each filter comes back with its counts, and with links that change it. Everything that is a link is drawn on your server.
 
 <!-- check
 import Link from "next/link";
@@ -284,6 +284,7 @@ import { PriceSlider } from "./price-slider";
 Declare a second set, and pass it to the search of that page. The types follow it.
 
 ```tsx title="app/brand/[name]/page.tsx"
+import { Suspense } from "react";
 import { defineFilters } from "@intent-search/nextjs";
 import { products } from "../../../search/schema";
 import { search } from "../../../search/server";
@@ -298,7 +299,15 @@ interface Props {
   searchParams: Promise<{ [name: string]: string | string[] | undefined }>;
 }
 
-export default async function BrandPage({ params, searchParams }: Props) {
+export default function BrandPage(props: Props) {
+  return (
+    <Suspense fallback={<p>Loading…</p>}>
+      <Brand {...props} />
+    </Suspense>
+  );
+}
+
+async function Brand({ params, searchParams }: Props) {
   const brand = decodeURIComponent((await params).name);
   const { hits, filters } = await search(searchParams, {
     where: { brand },
