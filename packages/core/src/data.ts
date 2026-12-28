@@ -84,7 +84,7 @@ export interface SyncOptions {
 }
 
 export interface SyncProgress {
-  readonly step: "sending" | "publishing" | "replacing";
+  readonly step: "sending" | "publishing" | "removing";
   /** Records read from the source so far. */
   readonly read: number;
 }
@@ -135,7 +135,7 @@ export async function sync(client: Client, source: Source<any, any, any>, option
   let changed = 0;
   const shape = (row: { [field: string]: unknown }) => {
     read++;
-    ids.add(String(row[schema.id]));
+    ids.add(idOf(row[schema.id]));
     for (const column in row) if (column !== schema.id && !(column in schema.fields)) extra.add(column);
     return toApiRecord(schema, row);
   };
@@ -155,10 +155,16 @@ export async function sync(client: Client, source: Source<any, any, any>, option
   const missing = Math.max(0, stored - ids.size);
   let deleted = 0;
   if (options.delete && missing > 0) {
-    if (options.force !== true && missing > stored / 2) throw new TooManyMissing(ids.size, stored);
+    const refuse = (gone: number) => {
+      if (options.force !== true && gone > stored / 2) throw new TooManyMissing(ids.size, stored);
+    };
+    refuse(missing);
     if (options.delete === true || (await options.delete(missing))) {
-      onProgress({ step: "replacing", read });
-      deleted = await replaceAll(client, source);
+      onProgress({ step: "removing", read });
+      const gone = await idsNotIn(client, ids);
+      // Asked of the ids too: what is removed is this list, and not the number.
+      refuse(gone.length);
+      deleted = await removeAll(client, gone);
     }
   }
   return {
@@ -172,32 +178,35 @@ export async function sync(client: Client, source: Source<any, any, any>, option
   };
 }
 
+/** An id as the API reads it out of the JSON, where a value may say itself in its own way. */
+function idOf(value: unknown): string {
+  const own = (value as { toJSON?: () => unknown } | null | undefined)?.toJSON;
+  return String(typeof own === "function" ? own.call(value) : value);
+}
+
+/** The ids of the dataset's records that are not in `ids`. */
+async function idsNotIn(client: Client, ids: ReadonlySet<string>): Promise<string[]> {
+  const gone: string[] = [];
+  let after: string | undefined;
+  do {
+    const page = await client.call("GET /v1/documents", { size: 5_000, ...(after === undefined ? {} : { after }) });
+    for (const id of page.ids) if (!ids.has(id)) gone.push(id);
+    after = page.next;
+  } while (after !== undefined);
+  return gone;
+}
+
 /**
- * The dataset made to hold exactly what the source has. It is built beside the
- * one searches use, and takes its place in one step.
+ * Take records away, and no others: the ones that stay are neither sent nor
+ * counted as writes. Searches lose them all at once, at the sync that ends it.
  */
-export async function replaceAll(client: Client, source: Source<any, any, any>): Promise<number> {
-  const schema = source.schema as Schema;
-  const { reindex_id: id } = await client.call("POST /v1/reindex");
-  const path = { id };
-  try {
-    for await (const batch of batches(source.read(), (row) => toApiRecord(schema, row))) {
-      await client.call("POST /v1/reindex/:id/documents", { documents: batch as V1.Document[] }, { path });
-    }
-    await client.call("POST /v1/reindex/:id/publish", undefined, { path });
-  } catch (error) {
-    // Left open it would hold a copy of the records for a day.
-    await client.call("DELETE /v1/reindex/:id", undefined, { path }).catch(() => {});
-    throw error;
+async function removeAll(client: Client, ids: readonly string[]): Promise<number> {
+  let removed = 0;
+  for (let i = 0; i < ids.length; i += 1_000) {
+    removed += (await client.call("POST /v1/documents/remove", { ids: ids.slice(i, i + 1_000) })).removed;
   }
-  for (let wait = 250; ; wait = Math.min(wait * 1.5, 5_000)) {
-    const now = await client.call("GET /v1/reindex/:id", undefined, { path });
-    if (now.status === "done") return now.removed ?? 0;
-    if (now.status !== "building") {
-      throw new Error(`the records were not replaced: ${now.message ?? now.status}. Search still has the ones from before`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, wait));
-  }
+  if (ids.length > 0) await client.call("POST /v1/sync");
+  return removed;
 }
 
 // -- the schema and the settings ------------------------------------------------------

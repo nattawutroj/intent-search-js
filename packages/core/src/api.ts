@@ -117,6 +117,8 @@ export namespace V1 {
     served: string
     reason: DegradedReason | (string & {})
     message: string
+    /** With `vectors_pending`: the records this search looks in that meaning could not find. */
+    pending?: Integer
     /** Everything else withheld from the same request, when it was more than one thing. */
     also?: Array<Degraded>
   }
@@ -126,6 +128,7 @@ export namespace V1 {
     | "not_on_plan"
     | "not_enabled"
     | "not_ready"
+    | "vectors_pending"
     | "model_changed"
     | "no_vector_supplied"
     | "page_size_capped"
@@ -274,10 +277,10 @@ export namespace V1 {
     | { where: Clause }
 
   /**
-   * One clause of the query DSL — `match`, `term`, `terms`, `range`, `bool`,
-   * `match_phrase`, `match_phrase_prefix`, `multi_match`, `query_string` — as
-   * the query DSL reference writes it. Typed loosely because the DSL nests
-   * without end; the API checks it and names what is wrong.
+   * One clause of the query DSL, such as `match`, `term`, `terms`, `range`,
+   * `ids` or `bool`; the limits of `POST /v1/search` list every name. Typed
+   * loosely because the DSL nests without end; the API checks it and names what
+   * is wrong.
    */
   export type Clause = { [clause: string]: Json }
 
@@ -322,11 +325,12 @@ export namespace V1 {
     boost?: number
   }
 
-  /** One aggregation of your own: `{"stats": {"field": "price"}}`, or `terms`, `range`, `histogram`, `date_histogram`, `cardinality`, `filter`, `filters`, nested with `aggs`. */
+  /** One aggregation of your own: `{"stats": {"field": "price"}}`, or `terms`, `range`, `histogram`, `date_histogram`, `cardinality`, `avg`, `sum`, `min`, `max`, `value_count`, `percentiles`, `top_hits`, `significant_terms`, `filter`, `filters`, nested with `aggs`. */
   export type AggregationAsk = { [kind: string]: Json }
 
   export interface Hit {
     id: string
+    /** Orders this one reply. Not a percentage, and not comparable with another search's. */
     score: number
     /** Which ranking put it here, for a storefront to label. */
     matched: "words" | "meaning" | "both"
@@ -452,6 +456,7 @@ export namespace V1 {
 
   /** A rerank that happened, or the text for you to rerank; one that failed is in `degraded`. */
   export type Reranked =
+    /** `ordered` is how many results the model read and put in order: the first 20 at most. Any after them follow in the search's own order. */
     | { reranked: true; mode: "inline"; ordered: Integer }
     /** Nothing for a model to do: the order you got is the one to show. */
     | {
@@ -519,6 +524,22 @@ export namespace V1 {
     note: string
   }
 
+  // -- GET /v1/documents ---------------------------------------------------------
+
+  export interface DocumentsListAsk {
+    /** Ids a page, 1 to 5,000. 1,000 when left out. */
+    size?: Integer
+    /** The previous page's `next`. */
+    after?: string
+  }
+
+  export interface DocumentsListReply extends Replied {
+    /** The id of every record stored, published or not, in one steady order. */
+    ids: Array<string>
+    /** Present only while more are left. */
+    next?: string
+  }
+
   // -- POST /v1/documents/remove -----------------------------------------------
 
   export interface DocumentsRemoveAsk {
@@ -556,7 +577,7 @@ export namespace V1 {
   export type SyncAsk = Nothing
 
   export interface SyncReply extends Replied {
-    /** Records new or changed since the last sync, not every record. */
+    /** Records new or changed since the last sync, not every record. It includes ones we changed ourselves, which are not counted as writes. */
     sent: Integer
     deleted: Integer
     /** The index had lost the dataset and was sent every record again: a recovery, not an error. */
@@ -626,7 +647,8 @@ export namespace V1 {
     /**
      * Narrows the results, every count and what meaning may choose from, as if
      * the dataset held nothing else. A list is AND; `bool` nests AND, OR and NOT.
-     * `term` and `terms` on a filter match its whole value.
+     * `term` and `terms` on a filter match its whole value. An empty one
+     * narrows nothing: it is a filter, not a wall between customers.
      */
     where?: Clause | Array<Clause>
     /** What to count beside the results, in place of every filter as the schema has it. `false` counts nothing. */
@@ -965,7 +987,14 @@ export namespace V1 {
 
   // -- GET and PUT /v1/vectors -------------------------------------------------
 
-  export type VectorsAsk = Nothing
+  export interface VectorsAsk {
+    /**
+     * Some of the records, as the JSON of what `POST /v1/search` takes in
+     * `where`, such as `{"ids":{"values":["sku-1"]}}`. The reply's `matching`
+     * is about them.
+     */
+    where?: string
+  }
 
   /** Every key but `enabled` and `ready` is `null` on a dataset that never switched meaning on. */
   export interface VectorsReply extends Replied {
@@ -982,10 +1011,13 @@ export namespace V1 {
       | "failed"
       | (string & {})
       | null
+    /** An estimate from the speed so far, and `null` until there is one. */
     eta_seconds: Integer | null
     /** Records saved after the vectors went live and still waiting for theirs; `null` while the first fill runs. */
     pending: Integer | null
     stalled: Stalled | null
+    /** Only with `where`: how many records match it, and how many of those meaning can find. `null` until `ready`. */
+    matching?: { done: Integer; total: Integer } | null
   }
 
   export interface VectorsPutAsk {
@@ -1095,7 +1127,7 @@ export namespace V1 {
     stored: Integer
     /** Already kept under the same `event_id`, or twice in this request. */
     duplicates?: Integer
-    /** Sent without a `query_id` and counted for a search, by the same person's click on the record. */
+    /** Sent without a `query_id` and counted for a search, by the same person's click or cart on the record. */
     matched?: Integer
     /** Kept, but the search was more than 7 days ago, so not counted for its term. */
     late?: Integer
@@ -1196,6 +1228,7 @@ export namespace V1 {
    */
   export interface Routes {
     "POST /v1/documents": { ask: DocumentsAsk; reply: DocumentsReply }
+    "GET /v1/documents": { ask: DocumentsListAsk; reply: DocumentsListReply }
     "POST /v1/documents/remove": {
       ask: DocumentsRemoveAsk
       reply: DocumentsRemoveReply

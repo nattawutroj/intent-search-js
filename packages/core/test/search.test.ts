@@ -113,6 +113,11 @@ describe("the request", () => {
 
   test("what the SDK has no word for is sent as it is", () => {
     expect(ask("q=x", { ask: { explain: true, size: 3 } })).toMatchObject({ explain: true, size: 3 });
+    // A page that is locked stays locked, whatever is asked beside it.
+    const more = { term: { kind: "lamp" } };
+    const locked = ask("q=x", { where: { brand: "Acme" } }).where as unknown[];
+    expect(locked).toHaveLength(1);
+    expect(ask("q=x", { where: { brand: "Acme" }, ask: { where: more } }).where).toEqual([...locked, more] as never);
     expect(() => ask("q=x", { size: 500 })).toThrow("1 to 200");
   });
 });

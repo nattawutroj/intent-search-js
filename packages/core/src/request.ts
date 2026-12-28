@@ -24,7 +24,7 @@ export interface SearchOptions<S extends Fields> {
   group?: string | undefined;
   /** Beside `group`: `all` reads what they did in every part. */
   preferencesFrom?: "group" | "all" | undefined;
-  /** Anything else `POST /v1/search` takes, sent as it is and after everything the SDK wrote. */
+  /** Anything else `POST /v1/search` takes, sent as it is and after everything the SDK wrote. A `where` here narrows the page further, and takes nothing off its own. */
   ask?: Partial<V1.SearchAsk> | undefined;
 }
 
@@ -53,13 +53,14 @@ export function toSearchAsk<S extends Fields>(params: SearchParams, set: FilterS
   const size = sizeOf(options);
   const { selection, clauses } = narrowed(params, set);
   const locks = options.where === undefined ? [] : ([options.where].flat() as Where<Fields>[]);
-  const where = [...locks.map(clauseOf), ...clauses];
+  // Beside the page's own and not in its place: a page locked to one company
+  // that adds a condition here would otherwise search every company.
+  const where = [...locks.map(clauseOf), ...clauses, ...[options.ask?.where ?? []].flat()];
   const sort = params.sort ?? options.sort;
   return {
     ...(params.query.trim() === "" ? {} : { query: params.query }),
     mode: options.mode ?? "auto",
     ...(Object.keys(selection).length === 0 ? {} : { filters: selection }),
-    ...(where.length === 0 ? {} : { where }),
     counts: countsOf(set),
     ...(sort === undefined ? {} : { sort }),
     ...(options.highlight === undefined || options.highlight.length === 0
@@ -71,6 +72,7 @@ export function toSearchAsk<S extends Fields>(params: SearchParams, set: FilterS
     // The API takes one person, and `ask` may have named them.
     ...(named(options.ask) ? {} : asPerson(person)),
     ...options.ask,
+    ...(where.length === 0 ? {} : { where }),
   };
 }
 
