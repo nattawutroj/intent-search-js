@@ -33,7 +33,7 @@ A dataset is where we keep a copy of your records, so that people can search the
 npx intent-search login
 ```
 
-This prints a code and opens the console. Sign in or sign up there, check that the page shows the same code, and log in. Back in the terminal, choose a dataset or make a new one. The command writes its two keys in `.env.local`:
+This prints a code and opens the console. Sign in or sign up there, check that the page shows the same code, and log in. A new account has one dataset already, which is empty, and the command takes that one. If you have more, choose one in the terminal or make another. The command writes its two keys in `.env.local`:
 
 ```bash title=".env.local"
 INTENT_SEARCH_SERVICE_KEY=nsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

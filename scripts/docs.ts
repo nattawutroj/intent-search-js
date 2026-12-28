@@ -81,6 +81,17 @@ function around(code: string, frame: string): string {
   return `${lines.slice(0, from).join("\n")}\n${frame.replace("$$", () => lines.slice(from).join("\n"))}`;
 }
 
+/**
+ * A whole file is copied as it stands, so what it needs has to be in it. An
+ * import kept in the comment made `check` pass and the reader's own file fail:
+ * `src/signed-in.tsx` was one until 2026-12-29. A `declare` may stay there, for
+ * what is the reader's own, such as their database.
+ */
+function hidden(frame: string | undefined): string | undefined {
+  const line = frame?.split("\n").find((one) => one.trimStart().startsWith("import "));
+  return line === undefined ? undefined : `a whole file whose import only its comment has: ${line.trim()}`;
+}
+
 function blocksOf({ text }: Page): Block[] {
   const found = text.matchAll(/(?:<!-- check\n([\s\S]*?)-->\n)?```(\w+)(?: title="([^"]+)")?\n([\s\S]*?)```/g);
   return [...found]
@@ -90,7 +101,7 @@ function blocksOf({ text }: Page): Block[] {
       const line = text.slice(0, match.index).split("\n").length;
       const whole = title !== undefined && !frame?.includes("$$");
       const file = whole ? title : path.join(title === undefined ? "parts" : path.dirname(title), `line-${line}.${language}`);
-      return { file, whole, code: frame === undefined ? code : around(code, frame), line, wrong: layout(code, file) };
+      return { file, whole, code: frame === undefined ? code : around(code, frame), line, wrong: (whole ? hidden(frame) : undefined) ?? layout(code, file) };
     });
 }
 

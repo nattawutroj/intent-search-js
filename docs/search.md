@@ -28,7 +28,7 @@ Every option can be left out:
 | Option | What it does |
 |---|---|
 | `size` | How many results on a page, 1 to 200. 20 if you leave it out |
-| `where` | Keeps the page to some of your records. People cannot take it off, and the counts follow it |
+| `where` | Keeps the page to some of your records. No link on the page takes it off, and the counts follow it. Empty, it narrows nothing |
 | `sort` | The order when the URL asks for none. `price` is from the lowest, `-price` from the highest |
 | `highlight` | Text fields to return with the matching words marked |
 | `filters` | Other filters for this page. See [Filters](./filters.md#other-filters-on-one-page) |
@@ -36,7 +36,9 @@ Every option can be left out:
 | `personal: false` | The same results for everybody. The page can then be built once and cached |
 | `path` | The page that the filter, order and page links open. Only for results drawn on another page: on a home page whose results are at `/search`, write `path: "/search"` |
 | `mode` | How to match, below |
-| `ask` | An option of [the API](https://intent-search.dev/docs/api/search) that has no name in this table. Most pages need none |
+| `ask` | An option of [the API](https://intent-search.dev/docs/api/search) that has no name in this table. A `where` in it is added to the page's own, and takes nothing off it. Most pages need none |
+
+> **Records of several companies.** Give each company a dataset of its own. `where` is a filter and not a wall: a search that forgets it finds everybody's records, and suggestions always read the whole dataset.
 
 ### How to match
 
@@ -123,7 +125,7 @@ A wrong key or a field the dataset does not have throws, so you see it while you
 | `page`, `pageCount`, `pages`, `prevHref`, `nextHref` | For a page bar |
 | `moreHref` | The same page with more results under it. `null` at the end, and at 200 results |
 | `queryId` | Names this search, for events |
-| `degraded` | What was left out, such as search by meaning past the month's quota |
+| `degraded` | What was left out, such as search by meaning past the month's quota, or records that search by meaning cannot find yet |
 | `reply` | The API's whole answer |
 
 ### Mark the matching words

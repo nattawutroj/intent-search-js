@@ -5,7 +5,7 @@ lead: Look up the command line, the environment variables, the client and its er
 
 ## Commands
 
-Run them with `npx intent-search`, `pnpm exec intent-search` or `bunx intent-search`, such as `npx intent-search push`. They read the service key from `.env.local` or `.env`.
+Run them with `npx intent-search`, `pnpm exec intent-search` or `bunx intent-search`, such as `npx intent-search push`. They read the service key from `.env.local` or `.env`. The ones about your account, from `login` to `logout` below, use this machine's login instead.
 
 | Command | What it does |
 |---|---|
@@ -14,6 +14,7 @@ Run them with `npx intent-search`, `pnpm exec intent-search` or `bunx intent-sea
 | `datasets` | Lists your datasets, with the id of each |
 | `datasets create <name>` | Makes a dataset |
 | `datasets delete <name>` | Deletes a dataset with its records and keys, for good. Asks you to type its name |
+| `usage` | Shows your plan, how many records and datasets you hold, and what you have used this month, each beside its limit |
 | `logout` | Logs this machine out |
 | `init` | Writes the files to start from. Leaves files that are there already |
 | `push` | Makes the dataset what `search/schema.ts` says. Shows what changes, and asks |
@@ -28,7 +29,7 @@ Run them with `npx intent-search`, `pnpm exec intent-search` or `bunx intent-sea
 | `--no-open` | `login` | Prints the link and does not open the browser |
 | `--confirm <name>` | `datasets delete` | The dataset's name, for a script that cannot type it. `--yes` is not enough |
 | `--dry-run` | `push` | Says what would change, and changes nothing |
-| `--delete` | `sync` | Also removes records your source no longer has. Says how many, and asks |
+| `--delete` | `sync` | Also removes the records your source no longer has, and nothing else. Says how many, and asks |
 | `--force` | `sync --delete` | Even when that is more than half of them |
 | `--force` | `init`, `pull` | Writes over files that are there |
 
@@ -36,7 +37,7 @@ Run them with `npx intent-search`, `pnpm exec intent-search` or `bunx intent-sea
 
 It shows a code and waits, for 10 minutes at most. In the console you check that the code is the same, and log in. The machine then stays logged in until it was not used for 90 days.
 
-A machine that is logged in can list, create and delete your datasets, and read the keys of each. It cannot reach your plan, your payments, your email address or your password.
+A machine that is logged in can list, create and delete your datasets, and read the keys of each. It can also read your plan and how much of it is used. It cannot change your plan, your payments, your email address or your password.
 
 - Continue only when you ran the command yourself. Whoever's terminal shows the code gets into your account.
 - On a machine with no browser, open `https://app.intent-search.dev/connect` on another one and type the code.
@@ -204,3 +205,13 @@ await events.send({
   price: 210,
 });
 ```
+
+## What changed
+
+### After 0.3.1
+
+- `sync` with `delete`, and `sync --delete`, remove only the records your source no longer has. They used to send every record again, and each one counted in your plan.
+- `step`, which `sync` gives to `onProgress`, is `"removing"` where it was `"replacing"`.
+- `replaceAll` is gone. To load everything again, call the [reindex endpoints](https://intent-search.dev/docs/api/reindex-start) with `client.call`.
+- A `where` inside `ask` is added to the page's own `where`. It used to replace it.
+- `npx intent-search usage` is new.

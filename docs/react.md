@@ -45,7 +45,7 @@ export const {
 });
 ```
 
-Put the key in `.env.local`. Use the **client key**, from the dataset's API keys page. Anybody who opens your page can read it, so never put the service key here.
+Put the key in `.env.local`. Use the **client key**, from the dataset's API keys page. Anybody who opens your page can read it, so never put the service key here. They can also search the whole dataset with it, whatever `where` your app sends. If one customer's people must not see another's records, give each customer a dataset of its own.
 
 ```bash title=".env.local"
 VITE_INTENT_SEARCH_CLIENT_KEY=nsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -131,7 +131,7 @@ The search is in the URL, as with Next.js. Filters are the same as in [Filters](
 
 | Prop | What it does |
 |---|---|
-| `where` | Keeps every search under it to some of your records |
+| `where` | Keeps every search under it to some of your records. Empty, it narrows nothing |
 | `keep="memory"` | Leaves the URL alone. The search is lost when the page is loaded again |
 | `group`, `preferencesFrom` | The part of your site this is. See [Parts of your site](./events.md#parts-of-your-site) |
 | `location`, `navigate` | For an app with a router, below |
@@ -220,12 +220,14 @@ const { user_token } = await client.call("POST /v1/user-tokens", {
 
 In the page, fetch the token and give it to the provider. It lasts a day. When it has run out, `onUserTokenExpired` is called, and the same function fetches another:
 
-<!-- check
-import type { ReactNode } from "react";
-import { SearchProvider } from "./search";
--->
 ```tsx title="src/signed-in.tsx"
-import { useCallback, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+import { SearchProvider } from "./search";
 
 export function SignedIn({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
@@ -250,7 +252,17 @@ export function SignedIn({ children }: { children: ReactNode }) {
 
 ## The guest's cookie
 
-A guest is kept in a cookie named `intent_search_guest`, which holds a random id. The page sets it at the first search. Some browsers drop a cookie set by a page after 7 days.
+The SDK sets one cookie on your site, for guests:
+
+| | |
+|---|---|
+| Name | `intent_search_guest` |
+| Holds | A random id. Nothing about the person |
+| Set | By the page, at a guest's first search |
+| Lasts | 90 days after their last search or event. Some browsers drop a cookie set by a page after 7 days |
+| Used for | Ordering that guest's results, and counting what a search led to |
+
+It is your site and your visitor, so telling them, and asking first where the law says so, is yours to do. Put the table above in your privacy policy.
 
 To keep guests another way, add `guest` beside `filters` in `src/search.ts`. `"memory"` keeps nothing on the device, and `false` counts events that are about nobody. To ask the visitor first, give it a function:
 
@@ -265,5 +277,3 @@ guest: {
   keep: () => (agreed() ? "cookie" : "memory"),
 },
 ```
-
-Telling your visitors is yours to do. [Cookies and consent](./events.md#cookies-and-consent) has what to tell them.

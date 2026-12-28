@@ -80,7 +80,7 @@ npx intent-search push --dry-run
 npx intent-search push --yes
 ```
 
-Some changes index every record again. Searches go on meanwhile, with the schema from before.
+Some changes index every record again, and `push` says so before it asks. Each record then counts as published in your plan, changed or not. Searches go on meanwhile, with the schema from before.
 
 ### A dataset that has fields already
 
@@ -142,7 +142,7 @@ npx intent-search sync
 npx intent-search sync --delete
 ```
 
-- Run it as often as you like. A record that has not changed is not indexed again and not counted.
+- Run it as often as you like, with `--delete` or without. A record that has not changed is not indexed again and not counted, also when others are removed.
 - If it stops half way, run it again.
 - `--delete` refuses to remove more than half of the dataset, in case your source read too little. If that is what you want, add `--force`.
 - Run it on a schedule, such as every night, to catch anything that was missed. Nobody is there to answer then, so `sync --delete` needs `--yes`.
@@ -175,7 +175,7 @@ export async function removeProduct(id: string): Promise<void> {
 }
 ```
 
-Searches find the change as soon as the call returns. A record is always sent whole: there is no way to send one field of it.
+Searches find the change by words as soon as the call returns. A search by meaning finds it once we have read the new text, which takes seconds for a few records. A record is always sent whole: there is no way to send one field of it.
 
 For many at once, give `save` a list:
 

@@ -292,7 +292,7 @@ Clicks from `HitLink` and events sent with `hit.ref` carry the name with them. A
 
 ## Cookies and consent
 
-The SDK sets one cookie on your site, for guests:
+`@intent-search/nextjs` sets one cookie on your site, for guests. In an app with no server, [the page sets it](./react.md#the-guests-cookie), and earlier.
 
 | | |
 |---|---|

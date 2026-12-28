@@ -48,6 +48,8 @@ Two settings for the lists:
 | `limit` | How many values to show and count |
 | `sort` | The order to show them in. `"count"` puts the most common first, and is what you get if you leave it out. `"value"` goes by the value. Or give a list in your own order, such as `["S", "M", "L"]` |
 
+A range in the URL includes both of its ends, so `price=*-40` keeps what costs 40. The API's own `filters` are different: there `"*-40"` is under 40. That matters only if you send one yourself, with `ask` or `client.call`.
+
 Only fields with `filter` in the schema can be used, and TypeScript refuses the rest. A value in the URL that a filter does not take is ignored, so an old link still opens.
 
 ## Draw them
@@ -84,7 +86,7 @@ export default async function Part({ searchParams }: { searchParams: Promise<{ [
 </Link>
 
 <Link href={filters.price.hrefFor(null, 50)} scroll={false}>
-  Under $50
+  Up to $50
 </Link>
 
 {activeFilters.map((a) => (
