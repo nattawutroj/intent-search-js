@@ -4,7 +4,7 @@ Search by meaning, not just keywords, in your Next.js app. The search runs on yo
 
 ```bash
 npm install @intent-search/nextjs
-npx intent-search login  # choose a dataset or make one; its keys go in .env.local
+npx intent-search login  # then choose a dataset or make one; its keys go in .env.local
 npx intent-search init
 ```
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** `npx intent-search`: the schema and the records, from a terminal. */
+/** `npx intent-search`: the account's datasets, a schema and the records, from a terminal. */
 import { existsSync, readFileSync } from "node:fs";
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -7,15 +7,24 @@ import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs, parseEnv } from "node:util";
-import { compare, createClient, IntentSearchError, pull, push, sync, type Client, type PushReport, type Schema, type Source } from "@intent-search/core";
+import { API_URL, compare, createClient, IntentSearchError, pull, push, sync, type Client, type PushReport, type Schema, type Source } from "@intent-search/core";
 import { createJiti } from "jiti";
-import { CLIENT_KEY, login, LoginError, SERVICE_KEY } from "./login.js";
+import { accountAt, LoginError, type Account, type Dataset, type Datasets } from "./account.js";
+import { CLIENT_KEY, SERVICE_KEY, writeKeys } from "./env.js";
+import { login } from "./login.js";
 import { AGENTS_MARK, agentsBlock, eventsRoute, starterFiles } from "./starter.js";
 
 const HELP = `intent-search: send your schema and your records
 
-  login             connect this folder to a dataset: opens the console, where you choose one
-                    or make one, and writes its two keys in .env.local
+  login             log this machine in to your account, in the browser. Then asks which
+                    dataset this folder is for, and writes its two keys in .env.local
+  link [name]       the same question, for another folder or another dataset
+  datasets          list your datasets
+  datasets create <name>
+  datasets delete <name>
+                    for good, with its records and its keys. Asks you to type its name
+  logout            log this machine out
+
   init              write search/ with a schema, a source, filters and both sides of the search,
                     and the route that takes the events of your pages. Asks before it
                     adds a note for coding agents to AGENTS.md
@@ -27,8 +36,10 @@ const HELP = `intent-search: send your schema and your records
   --dir <path>      where the files are (search, or src/search)
   --yes             do not ask before a change
   --no-open         login: print the link, and do not open the browser
+  --confirm <name>  datasets delete: the dataset's name, for a script that cannot type it
   --dry-run         push: say what would change, and change nothing
-  --delete          sync: also remove the records your source no longer has
+  --delete          sync: also remove the records your source no longer has. Says how many,
+                    and asks
   --force           sync --delete: even when that is more than half of them;
                     init, pull: write over files that are there
 
@@ -50,6 +61,7 @@ function loadEnv(): void {
 }
 
 const address = () => process.env.INTENT_SEARCH_URL || process.env.NEXT_PUBLIC_INTENT_SEARCH_URL;
+const apiAddress = () => (address() || API_URL).replace(/\/+$/, "");
 
 function connect(): Client {
   const key = process.env[SERVICE_KEY];
@@ -94,13 +106,110 @@ async function theSource(dir: string): Promise<Source> {
   return found[0]!;
 }
 
+/** Whether somebody is there to answer. */
+const somebody = () => process.stdin.isTTY === true;
+
+async function typed(question: string): Promise<string> {
+  const ask = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await ask.question(question);
+  ask.close();
+  return answer.trim();
+}
+
 async function agreed(question: string, yes: boolean): Promise<boolean> {
   if (yes) return true;
-  if (!process.stdin.isTTY) throw new Stop(`${question} Run it again with --yes to go on`);
-  const ask = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await ask.question(`${question} (y/N) `);
-  ask.close();
-  return /^y(es)?$/i.test(answer.trim());
+  if (!somebody()) throw new Stop(`${question} Run it again with --yes to go on`);
+  return /^y(es)?$/i.test(await typed(`${question} (y/N) `));
+}
+
+// -- the account's datasets -----------------------------------------------------------
+
+function theAccount(): Account {
+  const account = accountAt(apiAddress());
+  if (account === null) throw new Stop("This machine is not logged in. Run: npx intent-search login");
+  return account;
+}
+
+/** A name as it is typed after a command. */
+const word = (name: string) => (/^[\w.-]+$/.test(name) ? name : JSON.stringify(name));
+
+/** One line for each, with its id: two may have one name, and a script can use either. */
+function table(datasets: readonly Dataset[], numbered = false): string[] {
+  const counts = datasets.map(({ records }) => (records === 0 ? "empty" : n(records, "record")));
+  const wide = Math.max(...datasets.map(({ name }) => name.length));
+  const far = Math.max(...counts.map((count) => count.length));
+  return datasets.map(({ id, name }, at) => `  ${numbered ? `${at + 1}. `.padStart(4) : ""}${name.padEnd(wide)}  ${counts[at]!.padStart(far)}  ${id}`);
+}
+
+/** The one somebody named, by its id or by its name as it is written. */
+function named({ datasets, more }: Datasets, asked: string): Dataset {
+  const byId = datasets.find(({ id }) => id === asked);
+  if (byId) return byId;
+  const found = datasets.filter(({ name }) => name === asked);
+  if (found.length === 1) return found[0]!;
+  if (found.length > 1) throw new Stop(`More than one dataset is called "${asked}". Use the id of one:\n${table(found).join("\n")}`);
+  if (datasets.length === 0) throw new Stop("You have no dataset yet. Make one: npx intent-search datasets create <name>");
+  throw new Stop(`You have no dataset called "${asked}"${more ? ` among your newest ${datasets.length}` : ""}. There is:\n${table(datasets).join("\n")}`);
+}
+
+/** What a new dataset is called unless somebody says otherwise: the package's name without its scope, or the folder's. */
+function projectName(): string {
+  let name: unknown;
+  try {
+    name = (JSON.parse(readFileSync(path.join(cwd, "package.json"), "utf8")) as { name?: unknown }).name;
+  } catch {
+    // No package.json, or one that cannot be read. The folder has a name too.
+  }
+  return (typeof name === "string" && name !== "" ? name.replace(/^@[^/]+\//, "") : path.basename(cwd)).slice(0, 80);
+}
+
+/** The one somebody picks from a list, or a new one. `null` when nobody is there to pick. */
+async function picked(account: Account, { datasets, limit }: Datasets): Promise<Dataset | null> {
+  // What a new account starts with. One that holds records is never chosen for anybody.
+  if (datasets.length === 1 && datasets[0]!.records === 0) return datasets[0]!;
+  if (!somebody()) return null;
+  const room = limit === null || datasets.length < limit;
+  let at = datasets.length;
+  if (datasets.length > 0) {
+    say("Which dataset is this folder for?");
+    for (const line of table(datasets, true)) say(line);
+    if (room) say(`  ${`${at + 1}. `.padStart(4)}New dataset`);
+    const last = room ? at + 1 : at;
+    for (at = -1; at < 0; ) {
+      const answer = await typed("> ");
+      if (/^\d+$/.test(answer) && Number(answer) >= 1 && Number(answer) <= last) at = Number(answer) - 1;
+      else say(`A number from 1 to ${last}`);
+    }
+  }
+  if (at < datasets.length) return datasets[at]!;
+  const name = projectName();
+  return account.create((await typed(`${datasets.length === 0 ? "You have no dataset yet. A name for your first" : "Its name"} (${name}): `)) || name);
+}
+
+/** This folder, given the keys of a dataset. Says what to run where nobody is there to choose. */
+async function linked(account: Account, list: Datasets, name: string | undefined): Promise<boolean> {
+  const dataset = name === undefined ? await picked(account, list) : named(list, name);
+  if (dataset === null) {
+    say(list.datasets.length === 0 ? "You have no dataset yet. Make one: npx intent-search datasets create <name>" : "Say which dataset this folder is for: npx intent-search link <name>");
+    for (const line of list.datasets.length === 0 ? [] : table(list.datasets)) say(line);
+    return false;
+  }
+  await writeKeys(cwd, await account.keys(dataset.id), say);
+  return true;
+}
+
+/** Asks for the name again, because nothing brings it back. */
+async function deleted(account: Account, dataset: Dataset, confirm: string | undefined): Promise<void> {
+  const what = `"${dataset.name}"${dataset.records === 0 ? "" : ` and its ${n(dataset.records, "record")}`}`;
+  if (confirm === undefined && !somebody()) {
+    throw new Stop(`This would delete ${what}, for good. Run it again with --confirm ${word(dataset.name)} to go on`);
+  }
+  if (confirm === undefined) say(`This deletes ${what}, for good. Apps that use its keys stop working.`);
+  if ((confirm ?? (await typed("Type the name to delete it: "))) !== dataset.name) {
+    throw new Stop(`That is not its name, which is "${dataset.name}". Nothing was deleted`);
+  }
+  await account.remove(dataset);
+  say(`Deleted "${dataset.name}"`);
 }
 
 /** Whether the app has the package the starter files import. The command also comes without it, as `intent-search`. */
@@ -144,13 +253,14 @@ async function main(): Promise<void> {
       dir: { type: "string" },
       yes: { type: "boolean", short: "y", default: false },
       "no-open": { type: "boolean", default: false },
+      confirm: { type: "string" },
       "dry-run": { type: "boolean", default: false },
       delete: { type: "boolean", default: false },
       force: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
   });
-  const [command] = positionals;
+  const [command, ...rest] = positionals;
   if (flags.help || command === undefined) return say(HELP);
   // Read before the files are: what the shell says would hide what login writes.
   const inShell = [SERVICE_KEY, CLIENT_KEY].filter((name) => process.env[name]);
@@ -158,18 +268,60 @@ async function main(): Promise<void> {
   const dir = folder(flags.dir);
 
   switch (command) {
-    case "login": {
-      if (process.env[SERVICE_KEY] && !(await agreed("This folder has a service key already. Get other keys in its place?", flags.yes))) return say("Nothing changed");
-      await login({
-        cwd,
-        url: address(),
-        // Nobody is in front of a build, and over SSH the browser is on another machine.
-        open: !flags["no-open"] && !process.env.CI && !process.env.SSH_CONNECTION,
-        say,
-      });
+    case "login":
+    case "link": {
+      let list: Datasets | null = null;
+      if (command === "link") list = await theAccount().datasets();
+      else {
+        // A login that has ended is logged in again, which is what was asked for.
+        list = (await accountAt(apiAddress())?.datasets().catch((error: unknown) => {
+          if (accountAt(apiAddress()) !== null) throw error;
+          return null;
+        })) ?? null;
+        const before = list !== null;
+        if (list === null) {
+          await login({
+            api: apiAddress(),
+            // Nobody is in front of a build, and over SSH the browser is on another machine.
+            open: !flags["no-open"] && !process.env.CI && !process.env.SSH_CONNECTION,
+            say,
+          });
+          list = await theAccount().datasets();
+          say();
+        }
+        say(`Logged in as ${list.account.email}${before ? " already. For another account, run npx intent-search logout first" : ""}`);
+        if (process.env[SERVICE_KEY] && !flags.yes) return say("This folder has a service key already. For another dataset's keys: npx intent-search link");
+        if (!existsSync(path.join(cwd, "package.json"))) return say("Next, in your app's folder: npx intent-search link");
+        say();
+      }
+      if (process.env[SERVICE_KEY] && !(await agreed("This folder has a service key already. Put another dataset's keys in its place?", flags.yes))) return say("Nothing changed");
+      if (!(await linked(theAccount(), list, command === "link" ? rest.join(" ") || undefined : undefined))) {
+        // Logged in, which is what `login` was for. `link` did nothing.
+        if (command === "link") process.exitCode = 1;
+        return;
+      }
       if (inShell.length > 0) say(`  ! ${inShell.join(" and ")} ${inShell.length === 1 ? "is" : "are"} also set in your shell, which comes before .env.local`);
       say(`Next: npx intent-search ${existsSync(path.join(cwd, dir, "schema.ts")) ? "push" : "init"}`);
       return;
+    }
+    case "logout": {
+      await theAccount().logOut();
+      return say("Logged out. Keys in your apps' .env.local go on working");
+    }
+    case "datasets": {
+      const account = theAccount();
+      const [what, ...words] = rest;
+      const name = words.join(" ");
+      if (what === undefined) {
+        const { account: who, datasets, limit, more } = await account.datasets();
+        say(`${who.email}, ${n(datasets.length, "dataset")}${more ? " and more" : ""}${limit === null ? "" : ` of ${limit}`}`);
+        for (const line of datasets.length === 0 ? [] : table(datasets)) say(line);
+        return;
+      }
+      if ((what !== "create" && what !== "delete") || name === "") throw new Stop("npx intent-search datasets, datasets create <name>, or datasets delete <name>");
+      if (what === "delete") return deleted(account, named(await account.datasets(), name), flags.confirm);
+      const made = await account.create(name);
+      return say(`Made "${made.name}". For its keys in this folder: npx intent-search link ${word(made.id)}`);
     }
     case "init": {
       const app = existsSync(path.join(cwd, "src")) ? "src/app" : "app";
@@ -191,7 +343,7 @@ async function main(): Promise<void> {
       say("Next:");
       const steps = [
         ...(hasPackage() ? [] : ["npm install @intent-search/nextjs, which these files import"]),
-        ...(process.env[SERVICE_KEY] && process.env[CLIENT_KEY] ? [] : ["npx intent-search login, which puts your two keys in .env.local"]),
+        ...(process.env[SERVICE_KEY] && process.env[CLIENT_KEY] ? [] : ["npx intent-search login, which writes a dataset's two keys in .env.local"]),
         `describe your records in ${dir}/schema.ts and read them in ${dir}/source.ts`,
         "npx intent-search push, then npx intent-search sync",
       ];
@@ -213,12 +365,22 @@ async function main(): Promise<void> {
       return say(plan.records === 0 ? "Done. Send the records with: npx intent-search sync" : "Done");
     }
     case "sync": {
+      // Before anything is sent, and not at the end of a long run.
+      if (flags.delete && !flags.yes && !somebody()) throw new Stop("sync --delete removes records. Run it again with --yes to go on");
+      let refused = false;
       const client = connect();
       const source = await theSource(dir);
       const differs = describe(await compare(client, source.schema)).length > 0;
       const started = Date.now();
       const report = await sync(client, source, {
-        delete: flags.delete,
+        delete:
+          flags.delete &&
+          (async (missing) => {
+            if (process.stdout.isTTY) process.stdout.write("\r\x1b[K");
+            const yes = await agreed(`Remove ${n(missing, "record")} that ${missing === 1 ? "is" : "are"} not in your source?`, flags.yes);
+            refused = !yes;
+            return yes;
+          }),
         force: flags.force,
         onProgress: ({ step, read }) => {
           if (process.stdout.isTTY) process.stdout.write(`\r\x1b[K  ${step} ${n(read, "record")}`);
@@ -232,6 +394,7 @@ async function main(): Promise<void> {
       // Said every time: a column added to a table later is sent by a source that spreads its rows.
       if (report.extra.length > 0) say(`  not in the schema, and readable by whoever searches: ${report.extra.join(", ")}`);
       if (report.deleted > 0) say(`  ${n(report.deleted, "record")} removed`);
+      else if (refused) say("  Nothing was removed");
       else if (report.missing > 0) say(`  ${n(report.missing, "record")} in the dataset ${report.missing === 1 ? "is" : "are"} not in your source. Remove with: npx intent-search sync --delete`);
       if (differs) say("  The dataset is not what the schema says. Change it with: npx intent-search push");
       return;

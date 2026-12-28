@@ -9,7 +9,12 @@ Run them with `npx intent-search`, `pnpm exec intent-search` or `bunx intent-sea
 
 | Command | What it does |
 |---|---|
-| `login` | Connects the folder to a dataset. Opens the console, where you choose a dataset or make one, and writes its two keys in `.env.local` |
+| `login` | Logs this machine in to your account, in the browser. Then does what `link` does |
+| `link [name]` | Asks which dataset the folder is for, or takes the one you name, and writes its two keys in `.env.local` |
+| `datasets` | Lists your datasets, with the id of each |
+| `datasets create <name>` | Makes a dataset |
+| `datasets delete <name>` | Deletes a dataset with its records and keys, for good. Asks you to type its name |
+| `logout` | Logs this machine out |
 | `init` | Writes the files to start from. Leaves files that are there already |
 | `push` | Makes the dataset what `search/schema.ts` says. Shows what changes, and asks |
 | `sync` | Sends every record `search/source.ts` reads |
@@ -19,25 +24,38 @@ Run them with `npx intent-search`, `pnpm exec intent-search` or `bunx intent-sea
 | Flag | On | What it does |
 |---|---|---|
 | `--dir <path>` | all | Where the files are, when not `search` or `src/search` |
-| `--yes` | `push`, `init`, `login` | Does not ask. `login` then replaces keys that are there |
+| `--yes` | `push`, `init`, `link`, `sync --delete` | Does not ask. `link` then replaces keys that are there |
 | `--no-open` | `login` | Prints the link and does not open the browser |
+| `--confirm <name>` | `datasets delete` | The dataset's name, for a script that cannot type it. `--yes` is not enough |
 | `--dry-run` | `push` | Says what would change, and changes nothing |
-| `--delete` | `sync` | Also removes records your source no longer has |
+| `--delete` | `sync` | Also removes records your source no longer has. Says how many, and asks |
 | `--force` | `sync --delete` | Even when that is more than half of them |
 | `--force` | `init`, `pull` | Writes over files that are there |
 
 ### How `login` works
 
-It shows a code and waits, for 10 minutes at most. In the console you check that the code is the same, and choose the dataset. The command gets the two keys of that dataset and nothing else: it cannot reach your account or your other datasets.
+It shows a code and waits, for 10 minutes at most. In the console you check that the code is the same, and log in. The machine then stays logged in until it was not used for 90 days.
 
-- Continue only when you ran the command yourself. Whoever's terminal shows the code gets the keys.
+A machine that is logged in can list, create and delete your datasets, and read the keys of each. It cannot reach your plan, your payments, your email address or your password.
+
+- Continue only when you ran the command yourself. Whoever's terminal shows the code gets into your account.
 - On a machine with no browser, open `https://app.intent-search.dev/connect` on another one and type the code.
-- To connect the folder to another dataset, run it again.
-- To take the access back, revoke the keys on the dataset's API keys page.
+- The login is kept in your home folder, in `.config/intent-search/login.json` (`%APPDATA%\intent-search` on Windows), and never in a project.
+- To end it, run `npx intent-search logout`, or press Disconnect on the console's Account page. Changing your password ends all of them.
+- Keys that were written in `.env.local` go on working after that. To stop those, revoke them on the dataset's API keys page.
+
+### In a script
+
+Nobody is there to answer, so a command that would ask stops, and says which flag to add. Your server needs no login: give it the two keys as environment variables.
+
+```bash
+npx intent-search datasets create shop-staging
+npx intent-search link shop-staging --yes
+```
 
 ## Environment variables
 
-An app sets the two keys, and nothing else. `npx intent-search login` writes both in `.env.local`, and they are on the dataset's API keys page in the console.
+An app sets the two keys, and nothing else. `npx intent-search link` writes both in `.env.local`, and they are on the dataset's API keys page in the console.
 
 | Name | What it is |
 |---|---|

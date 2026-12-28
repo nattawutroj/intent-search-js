@@ -3,7 +3,8 @@
 The `intent-search` command by itself, so that this works in a folder that has nothing installed yet:
 
 ```bash
-npx intent-search login  # choose a dataset or make one; its keys go in .env.local
+npx intent-search login  # then choose a dataset or make one; its keys go in .env.local
+npx intent-search datasets  # list them; also create and delete
 ```
 
 There is nothing to import here. For an app, install the package that is made for it, which has the same command in it:

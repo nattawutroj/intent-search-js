@@ -33,7 +33,7 @@ A dataset is where we keep a copy of your records, so that people can search the
 npx intent-search login
 ```
 
-This prints a code and opens the console. Sign in or sign up there, check that the page shows the same code, and choose a dataset or make a new one. The command then writes the dataset's two keys in `.env.local`:
+This prints a code and opens the console. Sign in or sign up there, check that the page shows the same code, and log in. Back in the terminal, choose a dataset or make a new one. The command writes its two keys in `.env.local`:
 
 ```bash title=".env.local"
 INTENT_SEARCH_SERVICE_KEY=nsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -43,7 +43,9 @@ NEXT_PUBLIC_INTENT_SEARCH_CLIENT_KEY=nsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 - The **service key** can change your records, so it stays on your server.
 - The **client key** can only search. The browser uses it for suggestions, so anybody can read it.
 
-You can also copy both by hand, from the dataset's API keys page in the console. On the server you deploy to, set the same two names where it keeps its environment variables.
+You log in once on each machine. In your next app, run `npx intent-search link`, which asks only for the dataset.
+
+You can also copy both keys by hand, from the dataset's API keys page in the console. On the server you deploy to, set the same two names where it keeps its environment variables.
 
 ## 3. Describe your records
 

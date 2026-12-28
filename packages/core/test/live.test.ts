@@ -81,6 +81,11 @@ describe.skipIf(key === "")("a dataset", () => {
   test("what the source no longer has is counted, and removed when told to", async () => {
     expect(await send(rows(2_400))).toMatchObject({ records: 2_400, missing: 100, deleted: 0 });
     expect(await total()).toBe(2_500);
+    const told: number[] = [];
+    const no = (missing: number) => told.push(missing) === 0;
+    expect(await send(rows(2_400), { delete: no })).toMatchObject({ missing: 100, deleted: 0 });
+    expect(told).toEqual([100]);
+    expect(await total()).toBe(2_500);
     expect(await send(rows(2_400), { delete: true })).toMatchObject({ missing: 100, deleted: 100 });
     expect(await total()).toBe(2_400);
   });

@@ -1,6 +1,6 @@
 {
   "name": "intent-search",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The intent-search command by itself: connect a folder to a dataset, and send it a schema and records.",
   "license": "MIT",
   "homepage": "https://intent-search.dev/docs/start",
@@ -28,7 +28,7 @@
     "node": ">=20.12"
   },
   "scripts": {
-    "build": "rm -rf dist && mkdir dist && cd ../nextjs/dist && cp cli.js login.js starter.js empty.js ../../cli/dist/"
+    "build": "rm -rf dist && mkdir dist && cd ../nextjs/dist && cp cli.js account.js env.js login.js starter.js empty.js ../../cli/dist/"
   },
   "repository": {
     "type": "git",

@@ -26,12 +26,18 @@ The manual for the installed version is in `node_modules/@intent-search/nextjs/d
 5. The page, then the search box, then filters. Then `HitLink` and the events route.
 6. `npx intent-search check`, a build, and open the page with `?q=` and a word from a record.
 
-If the keys are not in `.env.local`, run `npx intent-search login` in the background and read what it prints. It opens the console in the person's browser and waits, for 10 minutes at most. Give the person the link and the code, and ask them to choose a dataset there. The command writes both keys itself. Write the rest of the code meanwhile. Do not ask for the keys in the chat, and do not print `.env.local`.
+If the keys are not in `.env.local`, run `npx intent-search datasets`.
+
+- It says the machine is not logged in: run `npx intent-search login` in the background and read what it prints. It opens the console in the person's browser and waits, for 10 minutes at most. Give the person the link and the code, and ask them to log in there. Write the rest of the code meanwhile.
+- It lists datasets: ask the person which one this app is for, then `npx intent-search link <name>`. For a new one, `npx intent-search datasets create <name>` first.
+
+`link` writes both keys itself. Do not ask for the keys in the chat, and do not print `.env.local`.
 
 ## Rules
 
 - The service key stays on the server: `INTENT_SEARCH_SERVICE_KEY`, never a name that starts with `NEXT_PUBLIC_`. Import `search/server.ts` from server components, route handlers and server actions only.
 - Ask before changing a dataset that has records: before `push` when `--dry-run` shows a change, and always before `sync --delete` or `--force`.
+- Never run `datasets delete` unless the person asked for that dataset to be deleted, by its name. Nothing brings it back. Say how many records it holds, and wait for their yes before you add `--confirm`.
 - Every column a source returns can be read by visitors. Leave out costs, notes, emails and anything else that is not on the page already.
 - Draw all five states: `ok`, `closest`, `filtered_out`, `empty`, `unavailable`. Do not wrap `search()` in `try` to hide an error, and do not fall back to made-up results.
 - Filters are links from the server. Use `useFilter` only for what cannot be a link, such as a slider.

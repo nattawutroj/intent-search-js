@@ -138,14 +138,14 @@ Then send them:
 # Sends everything, and says how many records your source no longer has
 npx intent-search sync
 
-# Also removes those from the dataset
+# Also removes those from the dataset. Says how many, and asks
 npx intent-search sync --delete
 ```
 
 - Run it as often as you like. A record that has not changed is not indexed again and not counted.
 - If it stops half way, run it again.
 - `--delete` refuses to remove more than half of the dataset, in case your source read too little. If that is what you want, add `--force`.
-- Run it on a schedule, such as every night, to catch anything that was missed.
+- Run it on a schedule, such as every night, to catch anything that was missed. Nobody is there to answer then, so `sync --delete` needs `--yes`.
 
 > **Visitors can read every column you send.** Leave out what they must not see, such as what an item costs you. After a sync you are told which columns the schema does not name, so look there.
 

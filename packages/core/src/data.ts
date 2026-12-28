@@ -72,8 +72,11 @@ export function createRecords<S extends Fields, Id extends string, Row>(
 // -- every record ------------------------------------------------------------------
 
 export interface SyncOptions {
-  /** Remove the records your source no longer has. Without it they are counted and left. */
-  delete?: boolean | undefined;
+  /**
+   * Remove the records your source no longer has. Without it they are counted
+   * and left. A function is asked first, with how many there are.
+   */
+  delete?: boolean | ((missing: number) => boolean | Promise<boolean>) | undefined;
   /** Remove them even when they are more than half of the dataset. */
   force?: boolean | undefined;
   /** Told after every request. */
@@ -151,10 +154,12 @@ export async function sync(client: Client, source: Source<any, any, any>, option
   const stored = (await client.call("GET /v1/schema")).documents.stored;
   const missing = Math.max(0, stored - ids.size);
   let deleted = 0;
-  if (options.delete === true && missing > 0) {
+  if (options.delete && missing > 0) {
     if (options.force !== true && missing > stored / 2) throw new TooManyMissing(ids.size, stored);
-    onProgress({ step: "replacing", read });
-    deleted = await replaceAll(client, source);
+    if (options.delete === true || (await options.delete(missing))) {
+      onProgress({ step: "replacing", read });
+      deleted = await replaceAll(client, source);
+    }
   }
   return {
     records: ids.size,
