@@ -208,7 +208,7 @@ await events.send({
 
 ## What changed
 
-### After 0.3.1
+### 0.4.0
 
 - `sync` with `delete`, and `sync --delete`, remove only the records your source no longer has. They used to send every record again, and each one counted in your plan.
 - `step`, which `sync` gives to `onProgress`, is `"removing"` where it was `"replacing"`.
